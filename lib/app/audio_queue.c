@@ -91,5 +91,7 @@ void audio_queue_tick(uint32_t now_ms) {
     }
 }
 
+bool audio_queue_idle(void) { return !g_have_now_playing && g_count == 0; }
+
 uint32_t audio_queue_dropped_full_count(void) { return g_dropped_full; }
 uint32_t audio_queue_dropped_dup_count(void)  { return g_dropped_dup;  }

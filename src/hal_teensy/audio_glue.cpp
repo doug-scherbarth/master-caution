@@ -46,5 +46,6 @@ void audio_glue_play(uint8_t wav_id) {
     g_player.play(name);
 }
 
+void audio_glue_stop(void) { g_player.stop(); }
 bool audio_glue_busy(void) { return g_player.isPlaying(); }
 bool audio_glue_sd_ok(void) { return g_sd_ok; }

@@ -16,6 +16,7 @@
 //   CH[11] CH_FLAPS_DEPLOYED   → pin 17
 //   CH[12] CH_AIRSPEED_OVER_VFE→ pin 22
 //   CH[13] CH_BOOST_PUMP_ON    → pin 23
+//   With HORIZON_SERIAL=1, CH[10] moves and CH[12] has no pin: see board_pins.h.
 //
 // Button SW_MC (active-low, internal pull-up) → pin 18
 //
@@ -41,6 +42,7 @@
 #include <SD.h>
 #include <imxrt.h>
 #include "hal.h"
+#include "board_pins.h"
 #include "types.h"
 #include "audio_glue.h"
 
@@ -48,10 +50,7 @@
 static hal_reset_cause_t s_reset_cause = HAL_RESET_POR;
 
 // --- Alarm pin configuration -----------------------------------------------
-static const uint8_t ALARM_PINS[CHANNEL_COUNT] = {
-     0,  1,  5,  6,  8,  9, 11,   // CH[ 0.. 6]
-    12, 14, 15, 16, 17, 22, 23     // CH[ 7..13]
-};
+static const uint8_t ALARM_PINS[CHANNEL_COUNT] = ALARM_PIN_LIST;   // board_pins.h
 
 static bool s_alarm_active_high[CHANNEL_COUNT];   // true = alarm asserted when pin HIGH
 
@@ -69,6 +68,11 @@ static WS2812Serial s_pixels(PIXEL_MAX, s_disp_mem, s_draw_mem, 29, WS2812_GRB);
 
 static const uint8_t LED_PINS[3] = { 25, 24, 28 };  // R, G, B
 
+#if HORIZON_SERIAL
+// Added to the core's 64 bytes. 1 KB holds about 90 ms at 115200 baud.
+static uint8_t s_horizon_rx[1024];
+#endif
+
 void hal_init(void) {
     // Capture reset cause from SRC_SRSR, then write it back to clear the sticky bits.
     // SRC_SRSR is write-1-to-clear; failing to clear means later warm resets
@@ -82,13 +86,20 @@ void hal_init(void) {
     else
         s_reset_cause = HAL_RESET_OTHER;
 
+#if HORIZON_SERIAL
+    // Before the alarm pins: begin() also claims the port's TX pin (17), which is
+    // an alarm input. The pinMode() calls below take it back.
+    HORIZON_PORT.addMemoryForRead(s_horizon_rx, sizeof(s_horizon_rx));
+    HORIZON_PORT.begin(HORIZON_BAUD, HORIZON_FORMAT);
+#endif
+
     // Alarm pins: do NOT configure pull here.
     // hal_alarm_configure() is called by app_init() after alarm_cfg_load()
     // with the correct pull per channel.  Pre-set polarity to active-high.
     for (int i = 0; i < CHANNEL_COUNT; i++) {
         s_alarm_active_high[i] = true;
         // Leave as INPUT (no pull) until hal_alarm_configure() is called.
-        pinMode(ALARM_PINS[i], INPUT);
+        if (ALARM_PINS[i] != PIN_NONE) pinMode(ALARM_PINS[i], INPUT);
     }
 
     pinMode(PIN_BUTTON, INPUT_PULLUP);
@@ -116,7 +127,7 @@ void hal_init(void) {
 hal_reset_cause_t hal_reset_cause(void) { return s_reset_cause; }
 
 void hal_alarm_configure(uint8_t ch, bool active_high, hal_pull_t pull) {
-    if (ch >= CHANNEL_COUNT) return;
+    if (ch >= CHANNEL_COUNT || ALARM_PINS[ch] == PIN_NONE) return;
     s_alarm_active_high[ch] = active_high;
     int mode;
     switch (pull) {
@@ -132,7 +143,7 @@ uint32_t hal_millis(void) {
 }
 
 bool hal_read_alarm(uint8_t channel) {
-    if (channel >= CHANNEL_COUNT) return false;
+    if (channel >= CHANNEL_COUNT || ALARM_PINS[channel] == PIN_NONE) return false;
     bool raw = digitalRead(ALARM_PINS[channel]);
     return s_alarm_active_high[channel] ? raw : !raw;  // apply configured polarity
 }
@@ -157,6 +168,25 @@ void hal_set_led_duty(hal_led_t led, uint16_t duty) {
 
 void hal_audio_play(uint8_t wav_id) {
     audio_glue_play(wav_id);
+}
+
+void hal_audio_stop(void) {
+    audio_glue_stop();
+}
+
+size_t hal_horizon_read(uint8_t *buf, size_t max_len) {
+#if HORIZON_SERIAL
+    size_t n = 0;
+    while (n < max_len) {
+        int c = HORIZON_PORT.read();   // -1 when empty; never waits
+        if (c < 0) break;
+        buf[n++] = (uint8_t)c;
+    }
+    return n;
+#else
+    (void)buf; (void)max_len;
+    return 0;
+#endif
 }
 
 void hal_audio_set_gain(float gain) {

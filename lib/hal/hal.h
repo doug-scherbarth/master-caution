@@ -66,6 +66,7 @@ uint16_t hal_adc_read(hal_adc_ch_t ch);     // 0..4095, 12-bit ADC
 // Outputs
 void     hal_set_led_duty(hal_led_t led, uint16_t duty);  // 0..4095, 12-bit PWM
 void     hal_audio_play(uint8_t wav_id);
+void     hal_audio_stop(void);            // stop the current WAV at once; no-op if idle
 void     hal_audio_set_gain(float gain);  // set amplifier gain (0.0 = mute, 1.0 = unity, 2.0 = max)
 bool     hal_audio_busy(void);
 bool     hal_audio_sd_ok(void);    // true if SD card mounted and 0.WAV readable
@@ -91,6 +92,10 @@ typedef enum {
 } hal_sd_status_t;
 // buf is NUL-terminated on HAL_SD_OK; out_len set to bytes read (excl. NUL).
 hal_sd_status_t hal_sd_read_file(const char *path, char *buf, size_t max_len, size_t *out_len);
+
+// Horizon serial line: copy up to max_len received bytes, never waits.
+// Always returns 0 when built with HORIZON_SERIAL=0.
+size_t   hal_horizon_read(uint8_t *buf, size_t max_len);
 
 // Logging — bytes go straight to USB serial on target, stdout on host
 void     hal_log_write(const uint8_t *buf, size_t n);

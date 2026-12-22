@@ -29,6 +29,9 @@ void audio_queue_push(uint8_t wav_id, severity_t severity);
 // Cooperative scheduler hook — checks HAL busy state and dispatches.
 void audio_queue_tick(uint32_t now_ms);
 
+// True when no alarm WAV is queued or believed to be playing. Read-only.
+bool audio_queue_idle(void);
+
 // Diagnostic counters. Reset only at init.
 uint32_t audio_queue_dropped_full_count(void);
 uint32_t audio_queue_dropped_dup_count(void);
