@@ -22,6 +22,11 @@
 #include "alarm_cfg.h"
 #include "alarm_table.h"
 #include "hal.h"
+#include "board_pins.h"
+#if HORIZON_SERIAL
+#include "horizon_link.h"
+#include "callout_audio.h"
+#endif
 
 static bool           g_raw_ch[CHANNEL_COUNT];
 static bool           g_deb_ch[CHANNEL_COUNT];
@@ -71,6 +76,10 @@ void app_init(void) {
     aux_led_init();
     ring_log_init();
     test_mode_init();
+#if HORIZON_SERIAL
+    callout_audio_init();
+    horizon_link_init();   // reads /CALLOUTS.CFG
+#endif
 
     // Log reset cause now that ring_log is ready.
     if (reset_cause == HAL_RESET_WATCHDOG)
@@ -107,6 +116,11 @@ void app_tick(void) {
     for (uint8_t i = 0; i < CHANNEL_COUNT; i++) {
         g_raw_ch[i] = hal_read_alarm(i);
     }
+#if HORIZON_SERIAL
+    // The Vfe channel has no pin: airspeed from the Horizon drives it instead.
+    horizon_link_poll(now, g_deb_ch[CH_FLAPS_DEPLOYED]);
+    g_raw_ch[CH_AIRSPEED_OVER_VFE] = horizon_link_over_vfe(now);
+#endif
     debouncer_tick(now, g_raw_ch, g_deb_ch);
 
     button_tick(now, hal_read_button());
@@ -120,6 +134,11 @@ void app_tick(void) {
     // Alarm engine always runs — startup and test mode only borrow the LED/audio.
     alarm_engine_tick(now, g_deb_ch);
 
+#if HORIZON_SERIAL
+    // Startup and test mode own the audio channel: drop callouts, never save them.
+    if (startup_active() || test_mode_active()) callout_audio_discard(now);
+#endif
+
     if (startup_active()) {
         if (pressed) startup_on_button_press(now);
         if (alarm_engine_any_pending_ack()) startup_on_alarm_pending(now);
@@ -129,6 +148,11 @@ void app_tick(void) {
     } else {
         if (pressed)      alarm_engine_on_button_press(now);
         if (long_pressed) test_mode_trigger(now);
+#if HORIZON_SERIAL
+        // Before the alarm queue, so a pending alarm stops a callout and then
+        // starts in this same pass.
+        callout_audio_tick(now);
+#endif
         audio_queue_tick(now);
 
         led_drive_t drive;
