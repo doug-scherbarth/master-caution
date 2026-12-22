@@ -51,6 +51,11 @@ static hal_reset_cause_t s_reset_cause = HAL_RESET_POR;
 
 // --- Alarm pin configuration -----------------------------------------------
 static const uint8_t ALARM_PINS[CHANNEL_COUNT] = ALARM_PIN_LIST;   // board_pins.h
+#if HORIZON_SERIAL
+#define NO_PIN(ch) (ALARM_PINS[ch] == PIN_NONE)
+#else
+#define NO_PIN(ch) false   // every channel has a pin
+#endif
 
 static bool s_alarm_active_high[CHANNEL_COUNT];   // true = alarm asserted when pin HIGH
 
@@ -99,7 +104,7 @@ void hal_init(void) {
     for (int i = 0; i < CHANNEL_COUNT; i++) {
         s_alarm_active_high[i] = true;
         // Leave as INPUT (no pull) until hal_alarm_configure() is called.
-        if (ALARM_PINS[i] != PIN_NONE) pinMode(ALARM_PINS[i], INPUT);
+        if (!NO_PIN(i)) pinMode(ALARM_PINS[i], INPUT);
     }
 
     pinMode(PIN_BUTTON, INPUT_PULLUP);
@@ -127,7 +132,7 @@ void hal_init(void) {
 hal_reset_cause_t hal_reset_cause(void) { return s_reset_cause; }
 
 void hal_alarm_configure(uint8_t ch, bool active_high, hal_pull_t pull) {
-    if (ch >= CHANNEL_COUNT || ALARM_PINS[ch] == PIN_NONE) return;
+    if (ch >= CHANNEL_COUNT || NO_PIN(ch)) return;
     s_alarm_active_high[ch] = active_high;
     int mode;
     switch (pull) {
@@ -143,7 +148,7 @@ uint32_t hal_millis(void) {
 }
 
 bool hal_read_alarm(uint8_t channel) {
-    if (channel >= CHANNEL_COUNT || ALARM_PINS[channel] == PIN_NONE) return false;
+    if (channel >= CHANNEL_COUNT || NO_PIN(channel)) return false;
     bool raw = digitalRead(ALARM_PINS[channel]);
     return s_alarm_active_high[channel] ? raw : !raw;  // apply configured polarity
 }
