@@ -40,6 +40,17 @@ test/
 └── test_dimmer/
 ```
 
+## Horizon callouts (`HORIZON_SERIAL=1`)
+
+`pio run -e teensy41_horizon` adds spoken flight callouts and drives the flaps
+overspeed alarm from the Horizon's "V-Speed ADS" serial airspeed. **It needs
+different J1 wiring:** read `lib/hal/board_pins.h` before flashing. The default
+`teensy41` build is unaffected. Settings are in `/CALLOUTS.CFG`; clips are
+16.WAV to 30.WAV. Tests: `pio test -e host_horizon`.
+
+Callouts are not alarms. They never use the alarm table, button or alarm log,
+they wait for alarm audio, and any alarm stops them.
+
 ## Architectural rules
 
 1. **`lib/app/` is portable C.** No `<Arduino.h>`, no `<SD.h>`, no `digitalRead`. The only outward dependency is `hal.h`. This means every alarm-engine bug can be reproduced in a Unity test on the desktop.

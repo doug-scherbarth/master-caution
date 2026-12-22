@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate alarm WAV files for Teensy SD card playback.
 
-Alarm voices (0.WAV–12.WAV): gTTS text-to-speech via Google, converted to
+Alarm voices (0.WAV–12.WAV) and flight callouts (16.WAV–30.WAV): gTTS text-to-speech via Google, converted to
 16-bit PCM 44100 Hz stereo with ffmpeg.
 
 Startup tones (13.WAV–15.WAV): pure sine waves generated locally (no network),
@@ -43,13 +43,33 @@ STARTUP_TONES = [
     (15, 1320.0),   # WAV_TONE_HI
 ]
 
+# Flight callouts (firmware built with HORIZON_SERIAL=1). ID = 16 + co_id_t in
+# lib/app/callout.h; phrases match DESC in lib/app/callout.c.
+CALLOUTS = [
+    (16, "airspeed alive"),
+    (17, "rotate"),
+    (18, "V Y"),
+    (19, "airspeed, airspeed"),
+    (20, "check flaps"),
+    (21, "one thousand, pump and power"),
+    (22, "altitude captured"),
+    (23, "altitude, high"),
+    (24, "altitude, low"),
+    (25, "fast"),
+    (26, "slow, slow"),
+    (27, "angle, angle"),
+    (28, "flap speed"),   # not used: the flaps overspeed alarm covers it
+    (29, "callouts offline, no air data"),
+    (30, "callouts online"),
+]
+
 OUT_DIR = os.path.join(os.path.dirname(__file__), "wav_files")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # --- Alarm voice files ---------------------------------------------
 
 print("Alarm voices:")
-for wav_id, text in ALARMS:
+for wav_id, text in ALARMS + CALLOUTS:
     mp3_path = os.path.join(OUT_DIR, f"{wav_id}.mp3")
     wav_path = os.path.join(OUT_DIR, f"{wav_id}.WAV")
 
