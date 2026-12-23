@@ -67,7 +67,7 @@ uint16_t hal_adc_read(hal_adc_ch_t ch);     // 0..4095, 12-bit ADC
 void     hal_set_led_duty(hal_led_t led, uint16_t duty);  // 0..4095, 12-bit PWM
 void     hal_audio_play(uint8_t wav_id);
 void     hal_audio_set_gain(float gain);  // set amplifier gain (0.0 = mute, 1.0 = unity, 2.0 = max)
-bool     hal_audio_busy(void);
+bool     hal_audio_busy(void);     // true from hal_audio_play() until the clip ends
 bool     hal_audio_sd_ok(void);    // true if SD card mounted and 0.WAV readable
 
 // Pixel lighting — WS2812B chain on pin 29 via WS2812Serial
