@@ -102,3 +102,7 @@ LED display is computed *from* state, not stored:
 - `duty = max(MC_FLOOR, dimmer_norm)`
 
 Re-trigger (spec §4.6): a cleared-and-acked alarm returns to INACTIVE; the next assertion is a fresh `INACTIVE → PENDING_ACK` transition that fires audio again.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
