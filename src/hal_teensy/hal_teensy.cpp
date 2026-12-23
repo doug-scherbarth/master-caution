@@ -15,7 +15,7 @@
 //   CH[10] CH_FUEL_PRESS_LOW   → pin 16
 //   CH[11] CH_FLAPS_DEPLOYED   → pin 17
 //   CH[12] CH_AIRSPEED_OVER_VFE→ pin 22
-//   CH[13] CH_BOOST_PUMP_ON    → pin 23
+//   CH[13] CH_BOOST_PUMP_ON    → pin 10  (not 23: I2S drives that one as MCLK)
 //
 // Button SW_MC (active-low, internal pull-up) → pin 18
 //
@@ -50,7 +50,7 @@ static hal_reset_cause_t s_reset_cause = HAL_RESET_POR;
 // --- Alarm pin configuration -----------------------------------------------
 static const uint8_t ALARM_PINS[CHANNEL_COUNT] = {
      0,  1,  5,  6,  8,  9, 11,   // CH[ 0.. 6]
-    12, 14, 15, 16, 17, 22, 23     // CH[ 7..13]
+    12, 14, 15, 16, 17, 22, 10     // CH[ 7..13]
 };
 
 static bool s_alarm_active_high[CHANNEL_COUNT];   // true = alarm asserted when pin HIGH
