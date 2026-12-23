@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate alarm WAV files for Teensy SD card playback.
 
-Alarm voices (0.WAV–12.WAV) and flight callouts (16.WAV–30.WAV): gTTS text-to-speech via Google, converted to
-16-bit PCM 44100 Hz stereo with ffmpeg.
+Alarm voices (0.WAV–12.WAV) and flight callouts (16.WAV–30.WAV): gTTS
+text-to-speech via Google, converted to 16-bit PCM 44100 Hz stereo with ffmpeg.
 
 Startup tones (13.WAV–15.WAV): pure sine waves generated locally (no network),
 used by the power-up self-test sequence.
@@ -10,13 +10,15 @@ used by the power-up self-test sequence.
 Copy all .WAV files to the root of a FAT32-formatted microSD card.
 
 Usage:
-    python3 tools/gen_alarm_wav.py
+    python3 tools/gen_alarm_wav.py                  # everything, to tools/wav_files
+    python3 tools/gen_alarm_wav.py --callouts DIR   # only 16.WAV–30.WAV, to DIR
 """
 
 import math
 import os
 import struct
 import subprocess
+import sys
 import wave
 from gtts import gTTS
 
@@ -59,17 +61,21 @@ CALLOUTS = [
     (26, "slow, slow"),
     (27, "angle, angle"),
     (28, "flap speed"),   # not used: the flaps overspeed alarm covers it
-    (29, "callouts offline, no air data"),
-    (30, "callouts online"),
+    (29, "air data offline"),
+    (30, "air data online"),
 ]
 
-OUT_DIR = os.path.join(os.path.dirname(__file__), "wav_files")
+callouts_only = len(sys.argv) == 3 and sys.argv[1] == "--callouts"
+if len(sys.argv) > 1 and not callouts_only:
+    sys.exit(__doc__)
+
+OUT_DIR = sys.argv[2] if callouts_only else os.path.join(os.path.dirname(__file__), "wav_files")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # --- Alarm voice files ---------------------------------------------
 
-print("Alarm voices:")
-for wav_id, text in ALARMS + CALLOUTS:
+print("Voices:")
+for wav_id, text in CALLOUTS if callouts_only else ALARMS + CALLOUTS:
     mp3_path = os.path.join(OUT_DIR, f"{wav_id}.mp3")
     wav_path = os.path.join(OUT_DIR, f"{wav_id}.WAV")
 
@@ -97,7 +103,7 @@ def write_sine_wav(path, freq_hz, duration_s=0.5, sample_rate=44100, amplitude=0
             w.writeframes(struct.pack('<hh', v, v))
 
 print("\nStartup tones:")
-for wav_id, freq in STARTUP_TONES:
+for wav_id, freq in [] if callouts_only else STARTUP_TONES:
     wav_path = os.path.join(OUT_DIR, f"{wav_id}.WAV")
     print(f"  [{wav_id:2d}] {freq:.0f} Hz")
     write_sine_wav(wav_path, freq)
