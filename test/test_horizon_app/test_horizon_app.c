@@ -315,6 +315,19 @@ void test_garbage_on_the_line(void) {
     assert_alarms_untouched();
 }
 
+void test_line_report_for_wiring_faults(void) {
+    app_init();
+    idle(5100);
+    TEST_ASSERT_NOT_NULL(strstr(mock_log, "HORIZON: 0 bytes, 0 good, 0 bad, last:\r\n"));
+    hal_mock_rx("\x01\xAB\n", 3);
+    idle(5000);
+    TEST_ASSERT_NOT_NULL(strstr(mock_log, "HORIZON: 3 bytes, 0 good, 1 bad, last: 01 AB 0A\r\n"));
+    fly(0, 0, 800, 800, 2000);                   // online: the report stops
+    size_t n = strlen(mock_log);
+    fly(0, 0, 800, 800, 12000);
+    TEST_ASSERT_EQUAL(n, strlen(mock_log));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_takeoff_callouts_leave_alarms_alone);
@@ -340,5 +353,6 @@ int main(void) {
     RUN_TEST(test_flaps_alarm_without_config_uses_placeholder);
     RUN_TEST(test_flaps_alarm_condition_clears_when_feed_stops);
     RUN_TEST(test_garbage_on_the_line);
+    RUN_TEST(test_line_report_for_wiring_faults);
     return UNITY_END();
 }

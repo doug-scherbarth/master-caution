@@ -15,12 +15,16 @@
 #define MAX_READS     8     // bound the work in one pass
 #define ANNOUNCE_TTL_MS 60000u   // outlasts any run of alarm audio
 #define NONE          CO_COUNT
+#define DIAG_MS       5000u      // line report period while not online
 
 static callout_cfg_t g_cfg;
 static d10a_rx_t     g_rx;
 static co_t          g_co;
 static co_id_t       g_pending;   // CO_AIR_DATA_BACK / _LOST waiting to be spoken
 static co_id_t       g_said;      // the last one spoken
+static uint32_t      g_bytes;     // received since boot
+static uint8_t       g_last[16];  // the latest ones, a ring indexed by g_bytes
+static uint32_t      g_diag_ms;
 
 static void log_line(const char *text) {
     hal_log_write((const uint8_t *)text, strlen(text));
@@ -39,6 +43,19 @@ static void log_config(void) {
     log_line(line);
 }
 
+// For wiring faults, on USB only. 0 bytes: no signal at the pin. Bytes but no good
+// lines: wrong baud rate or inverted signal.
+static void log_line_state(void) {
+    char line[128];
+    int  n = snprintf(line, sizeof(line), "HORIZON: %lu bytes, %lu good, %lu bad, last:",
+                      (unsigned long)g_bytes, (unsigned long)g_rx.good, (unsigned long)g_rx.bad);
+    const uint32_t have = g_bytes < sizeof(g_last) ? g_bytes : sizeof(g_last);
+    for (uint32_t i = g_bytes - have; i != g_bytes; i++)
+        n += snprintf(line + n, sizeof(line) - (size_t)n, " %02X", g_last[i % sizeof(g_last)]);
+    snprintf(line + n, sizeof(line) - (size_t)n, "\r\n");
+    log_line(line);
+}
+
 // Air data came or went. Only the latest news is kept, and never said twice.
 static void announce(co_id_t id) {
     log_line(id == CO_AIR_DATA_BACK ? "HORIZON: online\r\n" : "HORIZON: offline\r\n");
@@ -54,6 +71,8 @@ void horizon_link_init(void) {
     vfe_synth_init(g_cfg.vfe_kt);
     link_watch_init(hal_millis(), (uint32_t)(g_cfg.link_wait_s * 1000.0f));
     g_pending = g_said = NONE;
+    g_bytes   = 0;
+    g_diag_ms = hal_millis();
     log_config();
 }
 
@@ -94,6 +113,7 @@ void horizon_link_poll(uint32_t now_ms, bool flaps_deployed, bool audio_free) {
     for (int r = 0; r < MAX_READS; r++) {
         size_t n = hal_horizon_read(buf, sizeof(buf));
         for (size_t i = 0; i < n; i++) {
+            g_last[g_bytes++ % sizeof(g_last)] = buf[i];
             const uint32_t bad = g_rx.bad;
             g3x_air_t a;
             if (d10a_feed(&g_rx, buf[i], &a)) on_frame(&a, now_ms, flaps_deployed);
@@ -117,6 +137,11 @@ void horizon_link_poll(uint32_t now_ms, bool flaps_deployed, bool audio_free) {
             callout_audio_push((uint8_t)(CALLOUT_WAV_BASE + ev.id), (uint8_t)d->prio,
                                d->ttl_ms, ev.ms);
         }
+    }
+
+    if (link_watch_state() != LINK_ONLINE && (uint32_t)(now_ms - g_diag_ms) >= DIAG_MS) {
+        g_diag_ms = now_ms;
+        log_line_state();
     }
 
     if (g_pending != NONE && audio_free) {
