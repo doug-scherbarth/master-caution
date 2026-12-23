@@ -13,8 +13,10 @@
 #include <Audio.h>
 #include <SD.h>
 #include "audio_glue.h"
+#include "play_gate.h"
 
 static bool             g_sd_ok = false;
+static play_gate_t      g_gate;
 static AudioPlaySdWav   g_player;
 static AudioAmplifier   g_amp_l;
 static AudioAmplifier   g_amp_r;
@@ -43,9 +45,18 @@ void audio_glue_set_gain(float gain) {
 void audio_glue_play(uint8_t wav_id) {
     char name[8];
     snprintf(name, sizeof(name), "%u.WAV", wav_id);
-    g_player.play(name);
+    play_gate_start(&g_gate, millis(), g_player.play(name));
 }
 
-void audio_glue_stop(void) { g_player.stop(); }
-bool audio_glue_busy(void) { return g_player.isPlaying(); }
+void audio_glue_stop(void) {
+    g_player.stop();
+    play_gate_stop(&g_gate);
+}
+
+// isPlaying() alone is false until the header has been read: see play_gate.h.
+bool audio_glue_busy(void) {
+    const bool playing = g_player.isPlaying();
+    const bool stopped = g_player.isStopped();
+    return play_gate_busy(&g_gate, millis(), playing, stopped);
+}
 bool audio_glue_sd_ok(void) { return g_sd_ok; }

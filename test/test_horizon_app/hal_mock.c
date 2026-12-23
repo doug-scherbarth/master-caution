@@ -1,14 +1,12 @@
 // test/test_horizon_app/hal_mock.c
 // Full, time-aware HAL mock for app-level integration tests.
 // As test_app, plus the Horizon line, /CALLOUTS.CFG, audio stop and a log
-// capture. Like the Teensy player, busy() is false just after play().
+// capture.
 #include "hal.h"
 #include "channel_table.h"
 #include <string.h>
 
 #define PLAY_LOG_MAX  64
-#define PARSE_MS 10u
-
 uint32_t mock_audio_len;
 int      mock_stops;
 char     mock_log[8192];
@@ -79,8 +77,7 @@ void hal_audio_play(uint8_t wav_id) {
 }
 void hal_audio_set_gain(float gain) { (void)gain; }
 bool hal_audio_busy(void) {
-    uint32_t t = g_mock_now - s_audio_t0;
-    return s_audio_active && t >= PARSE_MS && t < mock_audio_len;
+    return s_audio_active && g_mock_now - s_audio_t0 < mock_audio_len;
 }
 bool hal_audio_sd_ok(void) { return true; }
 void hal_audio_stop(void)  { mock_stops++; s_audio_active = false; }

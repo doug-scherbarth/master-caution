@@ -2,7 +2,7 @@
 //
 // Teensy pins for the 14 alarm channels, and the Horizon serial option.
 //
-// HORIZON_SERIAL = 0 (default): the v1.4 pin map, unchanged.
+// HORIZON_SERIAL = 0 (default): the production board pin map.
 // HORIZON_SERIAL = 1: the Horizon's serial line replaces the Vfe discrete.
 
 #ifndef BOARD_PINS_H
@@ -43,6 +43,6 @@
 // Indexed by channel_id.
 #define ALARM_PIN_LIST { \
      0,  1,  5,  6,  8,  9, 11, 12, 14, 15, \
-    PIN_FUEL_PRESS_LOW, 17, PIN_AIRSPEED_OVER_VFE, 23 }
+    PIN_FUEL_PRESS_LOW, 17, PIN_AIRSPEED_OVER_VFE, 10 }
 
 #endif // BOARD_PINS_H

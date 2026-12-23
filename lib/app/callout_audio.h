@@ -24,7 +24,7 @@ void callout_audio_push(uint8_t wav_id, uint8_t prio, uint16_t ttl_ms, uint32_t 
 void callout_audio_tick(uint32_t now_ms);
 
 // Stop any callout and empty the queue (startup and test mode).
-void callout_audio_discard(uint32_t now_ms);
+void callout_audio_discard(void);
 
 bool callout_audio_playing(void);
 

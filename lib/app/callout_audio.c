@@ -4,10 +4,6 @@
 #include "hal.h"
 
 #define CAPACITY      8
-// The Teensy player reports "not playing" until it has read the WAV header, a few
-// ms after play(). Ignore busy for this long after a start, and wait this long
-// after any alarm audio, so neither is mistaken for silence.
-#define SETTLE_MS     100u
 #define MAX_PLAY_MS   6000u   // no callout is this long: stop a bad file
 
 typedef struct {
@@ -21,13 +17,10 @@ static entry_t  g_q[CAPACITY];
 static uint8_t  g_count;
 static bool     g_playing;
 static uint32_t g_started_ms;
-static bool     g_settling;       // other audio seen; wait SETTLE_MS after it
-static uint32_t g_other_ms;
 
 void callout_audio_init(void) {
-    g_count    = 0;
-    g_playing  = false;
-    g_settling = false;
+    g_count   = 0;
+    g_playing = false;
 }
 
 bool callout_audio_playing(void) { return g_playing; }
@@ -56,11 +49,9 @@ static void stop(void) {
     g_playing = false;
 }
 
-void callout_audio_discard(uint32_t now_ms) {
+void callout_audio_discard(void) {
     stop();
-    g_count    = 0;
-    g_settling = true;
-    g_other_ms = now_ms;
+    g_count = 0;
 }
 
 void callout_audio_tick(uint32_t now_ms) {
@@ -70,26 +61,12 @@ void callout_audio_tick(uint32_t now_ms) {
 
     if (!audio_queue_idle()) {
         stop();
-        g_settling = true;
-        g_other_ms = now_ms;
         return;
     }
 
-    if (g_playing) {
-        const uint32_t t = now_ms - g_started_ms;
-        if (t < SETTLE_MS) return;
-        if (t >= MAX_PLAY_MS) stop();
-        else if (hal_audio_busy()) return;
-        g_playing = false;
-    } else if (hal_audio_busy()) {
-        g_settling = true;           // someone else's audio
-        g_other_ms = now_ms;
-        return;
-    }
-    if (g_settling) {
-        if ((uint32_t)(now_ms - g_other_ms) < SETTLE_MS) return;
-        g_settling = false;
-    }
+    if (g_playing && (uint32_t)(now_ms - g_started_ms) >= MAX_PLAY_MS) stop();
+    if (hal_audio_busy()) return;    // this callout, or someone else's audio
+    g_playing = false;
     if (g_count == 0) return;
 
     uint8_t best = 0;

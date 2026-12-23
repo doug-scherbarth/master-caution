@@ -1,9 +1,7 @@
 // test/test_callout_audio/hal_mock.c
-// Player mock. Like the Teensy player, busy() is false for a few ms after
-// play(), and a missing file never becomes busy.
+// Player mock: busy from play() to the end of the clip; never busy for a missing
+// file. (test_audio_overlap covers how the real HAL achieves that.)
 #include "hal.h"
-
-#define PARSE_MS 5u
 
 uint32_t mock_now;
 uint32_t mock_len_ms;
@@ -26,6 +24,5 @@ void hal_audio_play(uint8_t wav) {
 }
 void hal_audio_stop(void) { mock_stops++; s_on = false; }
 bool hal_audio_busy(void) {
-    uint32_t t = mock_now - s_t0;
-    return s_on && t >= PARSE_MS && t < mock_len_ms;
+    return s_on && mock_now - s_t0 < mock_len_ms;
 }

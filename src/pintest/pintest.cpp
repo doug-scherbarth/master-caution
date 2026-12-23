@@ -32,7 +32,7 @@ static const struct {
     { 16, "FUEL_PRESS_LOW   ", 11 },
     { 17, "FLAPS_DEPLOYED   ", 12 },
     { 22, "AIRSPEED_OVER_VFE", 13 },
-    { 23, "BOOST_PUMP_ON    ", 14 },
+    { 10, "BOOST_PUMP_ON    ", 14 },
 };
 
 #define PIN_BUTTON  18

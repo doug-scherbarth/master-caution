@@ -136,7 +136,7 @@ void app_tick(void) {
 
 #if HORIZON_SERIAL
     // Startup and test mode own the audio channel: drop callouts, never save them.
-    if (startup_active() || test_mode_active()) callout_audio_discard(now);
+    if (startup_active() || test_mode_active()) callout_audio_discard();
 #endif
 
     if (startup_active()) {

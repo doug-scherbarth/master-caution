@@ -109,7 +109,7 @@ void test_endless_clip_is_stopped(void) {
 void test_discard(void) {
     push(A, 0, 5000); push(B, 0, 5000);
     run(200);
-    callout_audio_discard(mock_now);
+    callout_audio_discard();
     run(3000);
     TEST_ASSERT_EQUAL(1, mock_plays);
     TEST_ASSERT_EQUAL(1, mock_stops);

@@ -22,11 +22,11 @@ void test_no_pin_used_twice(void) {
 
 void test_map_for_this_build(void) {
 #if HORIZON_SERIAL
-    static const uint8_t want[] = { 0,1,5,6,8,9,11,12,14,15, 22, 17, PIN_NONE, 23 };
+    static const uint8_t want[] = { 0,1,5,6,8,9,11,12,14,15, 22, 17, PIN_NONE, 10 };
     for (unsigned i = 0; i < sizeof(PINS); i++)
         TEST_ASSERT_NOT_EQUAL(HORIZON_RX_PIN, PINS[i]);
 #else
-    static const uint8_t want[] = { 0,1,5,6,8,9,11,12,14,15, 16, 17, 22, 23 };   // v1.4
+    static const uint8_t want[] = { 0,1,5,6,8,9,11,12,14,15, 16, 17, 22, 10 };
 #endif
     TEST_ASSERT_EQUAL_UINT8_ARRAY(want, PINS, sizeof(want));
 }

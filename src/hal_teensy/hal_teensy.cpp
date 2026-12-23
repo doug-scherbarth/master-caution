@@ -15,7 +15,7 @@
 //   CH[10] CH_FUEL_PRESS_LOW   → pin 16
 //   CH[11] CH_FLAPS_DEPLOYED   → pin 17
 //   CH[12] CH_AIRSPEED_OVER_VFE→ pin 22
-//   CH[13] CH_BOOST_PUMP_ON    → pin 23
+//   CH[13] CH_BOOST_PUMP_ON    → pin 10  (not 23: I2S drives that one as MCLK)
 //   With HORIZON_SERIAL=1, CH[10] moves and CH[12] has no pin: see board_pins.h.
 //
 // Button SW_MC (active-low, internal pull-up) → pin 18
