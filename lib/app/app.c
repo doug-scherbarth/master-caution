@@ -118,7 +118,8 @@ void app_tick(void) {
     }
 #if HORIZON_SERIAL
     // The Vfe channel has no pin: airspeed from the Horizon drives it instead.
-    horizon_link_poll(now, g_deb_ch[CH_FLAPS_DEPLOYED]);
+    horizon_link_poll(now, g_deb_ch[CH_FLAPS_DEPLOYED],
+                      !startup_active() && !test_mode_active());
     g_raw_ch[CH_AIRSPEED_OVER_VFE] = horizon_link_over_vfe(now);
 #endif
     debouncer_tick(now, g_raw_ch, g_deb_ch);

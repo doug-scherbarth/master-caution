@@ -44,6 +44,12 @@ void callout_audio_push(uint8_t wav_id, uint8_t prio, uint16_t ttl_ms, uint32_t 
     g_q[g_count++] = e;
 }
 
+void callout_audio_cancel(uint8_t wav_id) {
+    for (uint8_t i = 0; i < g_count; )
+        if (g_q[i].wav_id == wav_id) remove_at(i);
+        else i++;
+}
+
 static void stop(void) {
     if (g_playing) hal_audio_stop();
     g_playing = false;

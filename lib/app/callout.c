@@ -16,8 +16,8 @@ static const co_desc_t DESC[CO_COUNT] = {
     [CO_PATTERN_SLOW]   = { "SLOW",     "slow, slow",         CO_URGENT, 1500 },
     [CO_AOA]            = { "AOA",      "angle, angle",       CO_URGENT, 1000 },
     [CO_FLAP_SPEED]     = { "FLAPSPD",  "flap speed",         CO_URGENT, 1500 },
-    [CO_AIR_DATA_LOST]  = { "ADLOST",   "callouts offline, no air data", CO_ADVISE, 10000 },
-    [CO_AIR_DATA_BACK]  = { "ADBACK",   "callouts online",    CO_INFO,   5000 },
+    [CO_AIR_DATA_LOST]  = { "ADLOST",   "air data offline", CO_ADVISE, 10000 },
+    [CO_AIR_DATA_BACK]  = { "ADBACK",   "air data online",    CO_INFO,   5000 },
 };
 
 const co_desc_t *co_desc(co_id_t id)
@@ -31,11 +31,12 @@ const char *co_phase_name(co_phase_t p)
     return (unsigned)p < 5 ? n[p] : "?";
 }
 
-/* Speeds are PLACEHOLDERS, not RV-7A numbers from a POH. */
+/* Speeds are typical RV-7A starting values, KIAS, NOT verified for this airplane.
+ * CALLOUTS.CFG gives the source of each one. */
 void co_defaults(co_cfg_t *c)
 {
     *c = (co_cfg_t){
-        .alive_kt = 30, .vr_kt = 55, .vy_kt = 95, .climb_min_kt = 75,
+        .alive_kt = 30, .vr_kt = 55, .vy_kt = 95, .climb_min_kt = 68,
         .vfe_kt = 87, .pattern_max_kt = 100, .pattern_min_kt = 65,
         .aoa_warn_pct = 0, .flaps_up_pct = 5, .pattern_ft = 1300,
         .hold_level_ft = 60, .hold_time_s = 30,
@@ -151,8 +152,8 @@ static void enter(co_t *c, co_phase_t p, uint32_t now)
 
 static bool airborne(const co_t *c) { return c->phase >= CO_CLIMB; }
 
-/* The Horizon blanks IAS below about 24 kt, so blank after slow means slow.
- * Blank after fast is a fault. */
+/* The V-Speed ADS feed reads down to 0.  Other sources blank a low IAS, so blank
+ * after slow still means slow, and blank after fast is a fault. */
 static bool rolling_slow(const co_t *c, const co_input_t *in)
 {
     return in->ias_ok ? in->ias_kt < c->cfg.alive_kt : c->last_ias < c->cfg.alive_kt + 10;

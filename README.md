@@ -49,7 +49,10 @@ different J1 wiring:** read `lib/hal/board_pins.h` before flashing. The default
 16.WAV to 30.WAV. Tests: `pio test -e host_horizon`.
 
 Callouts are not alarms. They never use the alarm table, button or alarm log,
-they wait for alarm audio, and any alarm stops them.
+they wait for alarm audio, and any alarm stops them. After boot the box listens
+up to `link_wait_s` for Horizon data and says "air data online" or "offline".
+
+Clips: `python3 tools/gen_alarm_wav.py --callouts sd-card`.
 
 ## Architectural rules
 

@@ -20,6 +20,9 @@ void callout_audio_init(void);
 // refreshed, not doubled.
 void callout_audio_push(uint8_t wav_id, uint8_t prio, uint16_t ttl_ms, uint32_t event_ms);
 
+// Drop a waiting clip that is no longer true. Does not stop a playing one.
+void callout_audio_cancel(uint8_t wav_id);
+
 // Call once per pass, just before audio_queue_tick().
 void callout_audio_tick(uint32_t now_ms);
 

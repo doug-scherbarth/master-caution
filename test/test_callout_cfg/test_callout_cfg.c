@@ -76,7 +76,15 @@ void test_flap_line_key(void) {
     TEST_ASSERT_TRUE(c.enabled);
     TEST_ASSERT_TRUE(c.flap_line_wired);
 }
-// The shipped example must parse, and must be off until Doug sets his speeds.
+void test_link_wait(void) {
+    callout_cfg_parse(NULL, &c);                          TEST_ASSERT_EQUAL_FLOAT(90, c.link_wait_s);
+    callout_cfg_parse("enabled=yes\nlink_wait_s=5\n", &c); TEST_ASSERT_TRUE(c.enabled);
+    TEST_ASSERT_EQUAL_FLOAT(5, c.link_wait_s);
+    expect_off("enabled=no\nlink_wait_s=300\n");          TEST_ASSERT_EQUAL_FLOAT(300, c.link_wait_s);
+    expect_off("enabled=yes\nlink_wait_s=4\n");           TEST_ASSERT_EQUAL_FLOAT(90, c.link_wait_s);
+    expect_off("enabled=yes\nlink_wait_s=301\n");         TEST_ASSERT_EQUAL_FLOAT(90, c.link_wait_s);
+}
+// The shipped example must parse, and must be off until its speeds are checked.
 void test_example_file(void) {
     static char buf[4096];
     FILE *f = fopen("CALLOUTS.CFG", "rb");
@@ -86,7 +94,9 @@ void test_example_file(void) {
     buf[n] = '\0';
     TEST_ASSERT_TRUE(n < sizeof(buf) - 1);
     callout_cfg_parse(buf, &c);
-    TEST_ASSERT_EQUAL_STRING("enabled = no", c.why);
+    TEST_ASSERT_EQUAL_STRING("enabled = no", c.why);      // i.e. no errors
+    co_cfg_t d; co_defaults(&d);                          // file and firmware agree
+    TEST_ASSERT_EQUAL_MEMORY(&d, &c.co, sizeof(d));
 }
 
 int main(void) {
@@ -99,6 +109,7 @@ int main(void) {
     RUN_TEST(test_good_vfe_survives_callouts_off);
     RUN_TEST(test_bad_vfe_falls_back_to_placeholder);
     RUN_TEST(test_flap_line_key);
+    RUN_TEST(test_link_wait);
     RUN_TEST(test_example_file);
     return UNITY_END();
 }

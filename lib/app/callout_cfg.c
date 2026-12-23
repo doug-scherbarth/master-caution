@@ -33,7 +33,8 @@ static void copy_trim(char *dst, size_t cap, const char *s, size_t n) {
 void callout_cfg_parse(const char *text, callout_cfg_t *out) {
     memset(out, 0, sizeof(*out));
     co_defaults(&out->co);
-    out->vfe_kt = out->co.vfe_kt;
+    out->vfe_kt      = out->co.vfe_kt;
+    out->link_wait_s = LINK_WAIT_S_DEFAULT;
     if (!text) { out->why = "no /CALLOUTS.CFG"; return; }
 
     bool        want = false;
@@ -60,6 +61,9 @@ void callout_cfg_parse(const char *text, callout_cfg_t *out) {
             if (!parse_bool(val, &out->flap_line_wired)) bad = "bad flap_line_wired value";
         } else if (!parse_num(val, &v)) {
             bad = "value is not a number";
+        } else if (!strcmp(key, "link_wait_s")) {
+            if (v >= LINK_WAIT_S_MIN && v <= LINK_WAIT_S_MAX) out->link_wait_s = v;
+            else bad = "link_wait_s out of range";
         } else if (!strcmp(key, "vfe_kt") && !(v >= VFE_MIN_KT && v <= VFE_MAX_KT)) {
             bad = "vfe_kt out of range";
         } else if (!strcmp(key, "aoa_warn_pct") && v != 0.0f) {

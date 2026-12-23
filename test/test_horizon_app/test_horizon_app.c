@@ -33,6 +33,8 @@ bool mock_played(uint8_t wav);
 #define SETTING   30.42f
 #define CLIP(id)  ((uint8_t)(CALLOUT_WAV_BASE + (id)))
 #define ON        "enabled = yes\n"
+#define ONLINE    CLIP(CO_AIR_DATA_BACK)
+#define OFFLINE   CLIP(CO_AIR_DATA_LOST)
 #define FLAPS_OS_ALARM 11      // row in ALARM_TABLE
 
 static uint32_t s_next_frame;
@@ -81,9 +83,9 @@ static int count(uint8_t wav) {
     for (int i = 0; i < mock_play_count && i < 64; i++) n += mock_play_log[i] == wav;
     return n;
 }
-static int callouts_played(void) {
+static int callouts_played(void) {        // flight callouts, not online/offline
     int n = 0;
-    for (int i = 0; i < CO_COUNT; i++) n += count(CLIP(i));
+    for (int i = 0; i < CO_AIR_DATA_LOST; i++) n += count(CLIP(i));
     return n;
 }
 static void assert_alarms_untouched(void) {
@@ -111,8 +113,8 @@ void test_takeoff_callouts_leave_alarms_alone(void) {
 void test_button_does_nothing_to_a_callout(void) {
     hal_mock_set_callouts_cfg(ON);
     app_init();
+    fly(0, 0, 800, 800, 2000);                   // "air data online" is over by now
     mock_audio_len = 2000;
-    fly(0, 0, 800, 800, 2000);
     fly(0, 40, 800, 800, 2000);
     TEST_ASSERT_EQUAL(1, count(CLIP(CO_AIRSPEED_ALIVE)));
     hal_mock_set_button(true);  fly(40, 40, 800, 800, 200);
@@ -123,22 +125,23 @@ void test_button_does_nothing_to_a_callout(void) {
 void test_alarm_preempts_callout(void) {
     hal_mock_set_callouts_cfg(ON);
     app_init();
+    fly(0, 0, 800, 800, 2000);                   // "air data online" is over by now
     mock_audio_len = 3000;
-    fly(0, 0, 800, 800, 2000);
     fly(0, 40, 800, 800, 2000);
-    TEST_ASSERT_EQUAL(1, mock_play_count);
+    TEST_ASSERT_EQUAL(2, mock_play_count);
+    TEST_ASSERT_EQUAL(CLIP(CO_AIRSPEED_ALIVE), mock_play_log[1]);
     hal_mock_set_alarm(CH_CO_DETECT, true);
     fly(40, 40, 800, 800, 600);                  // 500 ms debounce
     TEST_ASSERT_EQUAL(1, mock_stops);
-    TEST_ASSERT_EQUAL(2, mock_play_count);
-    TEST_ASSERT_EQUAL(WAV_CO, mock_play_log[1]);
+    TEST_ASSERT_EQUAL(3, mock_play_count);
+    TEST_ASSERT_EQUAL(WAV_CO, mock_play_log[2]);
     TEST_ASSERT_EQUAL(AS_PENDING_ACK, alarm_engine_runtime(0)->state);
 }
 void test_callout_expires_behind_alarm(void) {
     hal_mock_set_callouts_cfg(ON);
     app_init();
-    mock_audio_len = 6000;
     fly(0, 0, 800, 800, 2000);
+    mock_audio_len = 6000;
     hal_mock_set_alarm(CH_CO_DETECT, true);
     fly(0, 0, 800, 800, 700);
     TEST_ASSERT_EQUAL(1, count(WAV_CO));
@@ -162,13 +165,110 @@ void test_feed_lost_and_back(void) {
     hal_mock_set_callouts_cfg(ON);
     app_init();
     fly(0, 0, 800, 800, 3000);
-    idle(2500); TEST_ASSERT_EQUAL(0, count(CLIP(CO_AIR_DATA_LOST)));
-    idle(3000); TEST_ASSERT_EQUAL(1, count(CLIP(CO_AIR_DATA_LOST)));
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+    idle(2500); TEST_ASSERT_EQUAL(0, count(OFFLINE));
+    idle(3000); TEST_ASSERT_EQUAL(1, count(OFFLINE));
     hal_mock_set_alarm(CH_CO_DETECT, true);
     idle(1000); TEST_ASSERT_EQUAL(1, count(WAV_CO));        // alarms live without a feed
-    fly(0, 0, 800, 800, 3000);
-    TEST_ASSERT_EQUAL(1, count(CLIP(CO_AIR_DATA_BACK)));
+    fly(0, 0, 800, 800, 60000);
+    TEST_ASSERT_EQUAL(2, count(ONLINE));
+    TEST_ASSERT_EQUAL(1, count(OFFLINE));
 }
+
+// --- Startup wait for the Horizon --------------------------------------------
+
+void test_link_online_soon_after_boot(void) {
+    hal_mock_set_callouts_cfg(ON);
+    app_init();
+    fly(0, 0, 800, 800, 1200);
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+    fly(0, 0, 800, 800, 120000);                 // past link_wait_s
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+    TEST_ASSERT_EQUAL(0, count(OFFLINE));
+}
+void test_link_offline_then_late_online(void) {
+    hal_mock_set_callouts_cfg("enabled = yes\nlink_wait_s = 20\n");
+    app_init();
+    idle(19900); TEST_ASSERT_EQUAL(0, mock_play_count);
+    idle(200);   TEST_ASSERT_EQUAL(1, count(OFFLINE));
+    idle(60000); TEST_ASSERT_EQUAL(1, count(OFFLINE));      // once only
+    fly(0, 0, 800, 800, 3000);
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+    TEST_ASSERT_NOT_NULL(strstr(mock_log, "HORIZON: offline"));
+    TEST_ASSERT_NOT_NULL(strstr(mock_log, "HORIZON: online"));
+    assert_alarms_untouched();
+}
+void test_alarm_not_delayed_while_waiting(void) {
+    hal_mock_set_callouts_cfg(ON);
+    app_init();
+    idle(5000);
+    hal_mock_set_alarm(CH_CO_DETECT, true);
+    idle(520);                                   // the 500 ms debounce and no more
+    TEST_ASSERT_EQUAL(1, count(WAV_CO));
+}
+static int index_of(uint8_t wav) {
+    for (int i = 0; i < mock_play_count; i++) if (mock_play_log[i] == wav) return i;
+    return -1;
+}
+static void held_until_startup_ends(void) {
+    hal_mock_set_reset_cause(HAL_RESET_POR);
+    app_init();
+    while (startup_active()) {
+        TEST_ASSERT_EQUAL(-1, index_of(ONLINE));
+        fly(0, 0, 800, 800, 100);
+    }
+    fly(0, 0, 800, 800, 1000);
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+    TEST_ASSERT_TRUE(index_of(ONLINE) > index_of(15));      // after the last tone
+    TEST_ASSERT_EQUAL(0, mock_stops);                       // no tone was cut
+}
+void test_announcement_held_until_startup_ends(void) {
+    hal_mock_set_callouts_cfg(ON);
+    held_until_startup_ends();
+}
+void test_announcement_not_lost_behind_a_long_alarm(void) {
+    hal_mock_set_callouts_cfg(ON);
+    app_init();
+    mock_audio_len = 15000;                      // longer than the clip's own ttl
+    hal_mock_set_alarm(CH_CO_DETECT, true);
+    idle(600);
+    fly(0, 0, 800, 800, 14000);
+    TEST_ASSERT_EQUAL(0, count(ONLINE));
+    fly(0, 0, 800, 800, 3000);
+    TEST_ASSERT_EQUAL(1, count(ONLINE));
+}
+void test_link_lost_during_startup_reports_only_latest(void) {
+    hal_mock_set_reset_cause(HAL_RESET_POR);
+    hal_mock_set_callouts_cfg(ON);
+    app_init();
+    fly(0, 0, 800, 800, 2000);                   // online...
+    idle(20000);                                 // ...then silent before startup ends
+    TEST_ASSERT_EQUAL(0, count(ONLINE));
+    TEST_ASSERT_EQUAL(1, count(OFFLINE));
+}
+static void announces_with(const char *cfg) {
+    hal_mock_set_callouts_cfg(cfg);
+    app_init();
+    idle(91000);              TEST_ASSERT_EQUAL(1, count(OFFLINE));
+    fly(0, 0, 800, 800, 2000);  TEST_ASSERT_EQUAL(1, count(ONLINE));
+    idle(5000);               TEST_ASSERT_EQUAL(2, count(OFFLINE));
+    TEST_ASSERT_EQUAL(0, callouts_played());
+}
+void test_announces_with_missing_config(void)  { announces_with(NULL); }
+void test_announces_with_disabled_config(void) { announces_with("enabled = no\n"); }
+void test_announces_with_bad_config(void)      { announces_with("enabled = yes\nlost_s = 0\n"); }
+
+void test_wait_survives_clock_wrap(void) {
+    hal_mock_set_callouts_cfg(ON);
+    g_mock_now = 0xFFFFFFFFu - 30000u;
+    app_init();
+    // idle() cannot cross the wrap
+    for (int i = 0; i < 89900 / 5; i++) { app_tick(); g_mock_now += TICK_MS; }
+    TEST_ASSERT_EQUAL(0, mock_play_count);
+    for (int i = 0; i < 200 / 5; i++)   { app_tick(); g_mock_now += TICK_MS; }
+    TEST_ASSERT_EQUAL(1, count(OFFLINE));
+}
+
 static void callouts_off_case(const char *cfg) {
     hal_mock_set_callouts_cfg(cfg);
     app_init();
@@ -211,7 +311,7 @@ void test_garbage_on_the_line(void) {
     char junk[53];
     for (unsigned i = 0; i < sizeof(junk); i++) junk[i] = (char)(i * 37 + 130);
     for (int i = 0; i < 200; i++) { hal_mock_rx(junk, sizeof(junk)); idle(20); }
-    TEST_ASSERT_EQUAL(0, mock_play_count);
+    TEST_ASSERT_EQUAL(0, mock_play_count);       // still waiting
     assert_alarms_untouched();
 }
 
@@ -223,6 +323,16 @@ int main(void) {
     RUN_TEST(test_callout_expires_behind_alarm);
     RUN_TEST(test_no_callouts_during_startup);
     RUN_TEST(test_feed_lost_and_back);
+    RUN_TEST(test_link_online_soon_after_boot);
+    RUN_TEST(test_link_offline_then_late_online);
+    RUN_TEST(test_alarm_not_delayed_while_waiting);
+    RUN_TEST(test_announcement_held_until_startup_ends);
+    RUN_TEST(test_announcement_not_lost_behind_a_long_alarm);
+    RUN_TEST(test_link_lost_during_startup_reports_only_latest);
+    RUN_TEST(test_announces_with_missing_config);
+    RUN_TEST(test_announces_with_disabled_config);
+    RUN_TEST(test_announces_with_bad_config);
+    RUN_TEST(test_wait_survives_clock_wrap);
     RUN_TEST(test_missing_config);
     RUN_TEST(test_bad_config);
     RUN_TEST(test_disabled_config);

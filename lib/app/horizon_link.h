@@ -12,9 +12,13 @@
 
 void horizon_link_init(void);
 
-// Every pass. flaps_deployed is the debounced FLAPS_DEPLOYED channel, ignored
-// unless /CALLOUTS.CFG says that line is wired.
-void horizon_link_poll(uint32_t now_ms, bool flaps_deployed);
+// Every pass.
+// flaps_deployed: the debounced FLAPS_DEPLOYED channel, ignored unless
+//   /CALLOUTS.CFG says that line is wired.
+// audio_free: false during startup and test mode. "Air data online/offline" is
+//   held until it is true. It is spoken even with callouts off, because the
+//   flaps overspeed alarm needs this feed.
+void horizon_link_poll(uint32_t now_ms, bool flaps_deployed, bool audio_free);
 
 // Replaces the AIRSPEED_OVER_VFE input. Works even when callouts are off.
 bool horizon_link_over_vfe(uint32_t now_ms);
